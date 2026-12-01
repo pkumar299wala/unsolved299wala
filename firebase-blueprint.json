@@ -1,0 +1,364 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized platform administrator record",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private student or teacher user profile including mobile and board info",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 100 },
+        "mobile": { "type": "string", "maxLength": 15, "pattern": "^[0-9]{10}$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["student", "teacher", "admin"] },
+        "classLevel": { "type": "string", "maxLength": 50 },
+        "board": { "type": "string", "maxLength": 80 },
+        "schoolName": { "type": "string", "maxLength": 150 },
+        "mobileVerified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "role", "createdAt", "updatedAt"]
+    },
+    "Paper": {
+      "title": "Paper",
+      "description": "Exam unsolved paper with questions, answer key, explanations, and images",
+      "type": "object",
+      "properties": {
+        "board": { "type": "string", "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "boardLabel": { "type": "string", "maxLength": 100 },
+        "classLevel": { "type": "string", "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "classLabel": { "type": "string", "maxLength": 100 },
+        "subject": { "type": "string", "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "subjectLabel": { "type": "string", "maxLength": 100 },
+        "year": { "type": "number" },
+        "setNo": { "type": "number" },
+        "title": { "type": "string", "maxLength": 200 },
+        "language": { "type": "string", "enum": ["both", "hindi", "english"] },
+        "status": { "type": "string", "enum": ["published", "draft", "unpublished", "deleted"] },
+        "isFree": { "type": "boolean" },
+        "price": { "type": "number" },
+        "showAnswerKey": { "type": "boolean" },
+        "durationMinutes": { "type": "number" },
+        "negativeMarking": { "type": "number" },
+        "instructions": { "type": "string", "maxLength": 2000 },
+        "questions": { "type": "array" },
+        "questionCount": { "type": "number" },
+        "totalMarks": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "board",
+        "boardLabel",
+        "classLevel",
+        "classLabel",
+        "subject",
+        "subjectLabel",
+        "year",
+        "setNo",
+        "title",
+        "status",
+        "isFree",
+        "price",
+        "showAnswerKey",
+        "durationMinutes",
+        "negativeMarking",
+        "questions",
+        "questionCount",
+        "totalMarks",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PaperAsset": {
+      "title": "PaperAsset",
+      "description": "Uploaded diagram or solution image associated with an exam paper",
+      "type": "object",
+      "properties": {
+        "fileName": { "type": "string", "maxLength": 160 },
+        "dataUrl": { "type": "string", "maxLength": 400000 },
+        "uploadedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fileName", "dataUrl", "uploadedBy", "createdAt"]
+    },
+    "PaperProgress": {
+      "title": "PaperProgress",
+      "description": "Persistent saved state for in-progress papers, marked questions, and bookmarks",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "paperId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "paperTitle": { "type": "string", "maxLength": 200 },
+        "seoPath": { "type": "string", "maxLength": 200 },
+        "answers": { "type": "object" },
+        "markedForReview": { "type": "array" },
+        "bookmarked": { "type": "array" },
+        "visited": { "type": "array" },
+        "remainingSeconds": { "type": "number" },
+        "status": { "type": "string", "enum": ["in_progress", "completed"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "paperId",
+        "paperTitle",
+        "seoPath",
+        "answers",
+        "markedForReview",
+        "bookmarked",
+        "visited",
+        "remainingSeconds",
+        "status",
+        "updatedAt"
+      ]
+    },
+    "ExamAttempt": {
+      "title": "ExamAttempt",
+      "description": "Completed exam attempt score summary for student history and public leaderboard",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "boardLabel": { "type": "string", "maxLength": 100 },
+        "classLabel": { "type": "string", "maxLength": 100 },
+        "subjectLabel": { "type": "string", "maxLength": 100 },
+        "year": { "type": "number" },
+        "setNo": { "type": "number" },
+        "paperId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "paperTitle": { "type": "string", "maxLength": 200 },
+        "score": { "type": "number" },
+        "totalMarks": { "type": "number" },
+        "correctCount": { "type": "number" },
+        "wrongCount": { "type": "number" },
+        "skippedCount": { "type": "number" },
+        "accuracy": { "type": "number" },
+        "timeTakenSeconds": { "type": "number" },
+        "answers": { "type": "object" },
+        "schoolTeacherId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "paperId",
+        "paperTitle",
+        "score",
+        "totalMarks",
+        "correctCount",
+        "wrongCount",
+        "skippedCount",
+        "accuracy",
+        "timeTakenSeconds",
+        "createdAt"
+      ]
+    },
+    "AnswerSubmission": {
+      "title": "AnswerSubmission",
+      "description": "Student uploaded descriptive answer sheet photos/PDF and text for teacher evaluation",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 100 },
+        "mobile": { "type": "string", "maxLength": 15, "pattern": "^[0-9]{10}$" },
+        "boardLabel": { "type": "string", "maxLength": 100 },
+        "classLabel": { "type": "string", "maxLength": 100 },
+        "subjectLabel": { "type": "string", "maxLength": 100 },
+        "year": { "type": "number" },
+        "setNo": { "type": "number" },
+        "paperId": { "type": "string", "maxLength": 128 },
+        "answerText": { "type": "string", "maxLength": 10000 },
+        "files": { "type": "array" },
+        "status": { "type": "string", "enum": ["pending", "checked"] },
+        "marksAwarded": { "type": "number" },
+        "teacherRemark": { "type": "string", "maxLength": 1000 },
+        "checkedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "studentName",
+        "mobile",
+        "boardLabel",
+        "classLabel",
+        "subjectLabel",
+        "year",
+        "setNo",
+        "paperId",
+        "files",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudentDoubt": {
+      "title": "StudentDoubt",
+      "description": "Student academic doubt with optional image and teacher/admin reply",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 100 },
+        "studentMobile": { "type": "string", "maxLength": 15 },
+        "paperId": { "type": "string", "maxLength": 128 },
+        "paperTitle": { "type": "string", "maxLength": 200 },
+        "questionNo": { "type": "number" },
+        "doubtText": { "type": "string", "maxLength": 2000 },
+        "doubtImageUrl": { "type": "string", "maxLength": 300000 },
+        "status": { "type": "string", "enum": ["open", "replied"] },
+        "replyText": { "type": "string", "maxLength": 3000 },
+        "replyImageUrl": { "type": "string", "maxLength": 300000 },
+        "repliedBy": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "studentName",
+        "doubtText",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PaperUnlock": {
+      "title": "PaperUnlock",
+      "description": "Record of student unlocking a paid unsolved paper via UPI/QR payment",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "paperId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["UPI QR", "PhonePe", "Google Pay", "Paytm"] },
+        "utrNumber": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["unlocked", "verified"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "paperId", "amount", "paymentMethod", "utrNumber", "status", "createdAt"]
+    },
+    "TeacherAccount": {
+      "title": "TeacherAccount",
+      "description": "Registered teacher / school dashboard profile",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schoolName": { "type": "string", "maxLength": 150 },
+        "teacherName": { "type": "string", "maxLength": 100 },
+        "mobile": { "type": "string", "maxLength": 15, "pattern": "^[0-9]{10}$" },
+        "board": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "schoolName", "teacherName", "mobile", "status", "createdAt"]
+    },
+    "TeacherStudent": {
+      "title": "TeacherStudent",
+      "description": "Student roster entry managed by a teacher/school account",
+      "type": "object",
+      "properties": {
+        "teacherId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 100 },
+        "mobile": { "type": "string", "maxLength": 15, "pattern": "^[0-9]{10}$" },
+        "classLabel": { "type": "string", "maxLength": 60 },
+        "boardLabel": { "type": "string", "maxLength": 80 },
+        "rollNo": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teacherId", "name", "mobile", "classLabel", "boardLabel", "createdAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "Platform notification for new papers, results, and doubt replies",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 150 },
+        "message": { "type": "string", "maxLength": 500 },
+        "type": { "type": "string", "enum": ["new_paper", "result", "doubt_reply"] },
+        "linkPath": { "type": "string", "maxLength": 200 },
+        "targetUserId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "type", "targetUserId", "createdAt"]
+    },
+    "ExamConfig": {
+      "title": "ExamConfig",
+      "description": "Admin negative marking and duration configuration per exam/board",
+      "type": "object",
+      "properties": {
+        "boardSlug": { "type": "string", "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "boardLabel": { "type": "string", "maxLength": 100 },
+        "negativeMarks": { "type": "number" },
+        "positiveMarks": { "type": "number" },
+        "durationMinutes": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["boardSlug", "boardLabel", "negativeMarks", "positiveMarks", "durationMinutes", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin user privileges lookup"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles isolated to owner and admin"
+    },
+    "/papers/{paperId}": {
+      "schema": { "$ref": "#/entities/Paper" },
+      "description": "Exam unsolved papers catalog and question sets"
+    },
+    "/paper_assets/{assetId}": {
+      "schema": { "$ref": "#/entities/PaperAsset" },
+      "description": "Uploaded diagram and solution images for papers"
+    },
+    "/progress/{progressId}": {
+      "schema": { "$ref": "#/entities/PaperProgress" },
+      "description": "Saved student exam progress, marked questions, and bookmarks"
+    },
+    "/attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/ExamAttempt" },
+      "description": "Completed exam scores for student history and anonymized leaderboard"
+    },
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/AnswerSubmission" },
+      "description": "Student uploaded answer sheets for teacher/admin grading"
+    },
+    "/doubts/{doubtId}": {
+      "schema": { "$ref": "#/entities/StudentDoubt" },
+      "description": "Student doubts and teacher/admin replies"
+    },
+    "/unlocks/{unlockId}": {
+      "schema": { "$ref": "#/entities/PaperUnlock" },
+      "description": "Paid paper unlock records per student"
+    },
+    "/teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/TeacherAccount" },
+      "description": "Teacher and school accounts"
+    },
+    "/teachers/{teacherId}/students/{studentId}": {
+      "schema": { "$ref": "#/entities/TeacherStudent" },
+      "description": "Students added under a teacher/school account"
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "Real-time website notifications for new papers and doubt replies"
+    },
+    "/exam_configs/{examId}": {
+      "schema": { "$ref": "#/entities/ExamConfig" },
+      "description": "Negative marking rules per exam/board"
+    }
+  }
+}

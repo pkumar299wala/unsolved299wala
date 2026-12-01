@@ -1,0 +1,6 @@
+{
+  "name": "Unsolved.299wala.com - Exam Practice Portal",
+  "description": "Practice last 10 years Unsolved Papers for Class 6-12 Boards & Competitive Exams (JEE, NEET, CUET, SSC, UPSC) with instant answers, Green Board explanations, and PDF downloads.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

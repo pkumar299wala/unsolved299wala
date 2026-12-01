@@ -1,0 +1,502 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Startup connection test document (read-only ping)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'galaxyscienceacademy@gmail.com';
+    }
+    function isAdmin() {
+      return isBootstrappedAdmin() || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+    function isTeacher() {
+      return isVerifiedUser() && exists(/databases/$(database)/documents/teachers/$(request.auth.uid));
+    }
+
+    // --- Validation Blueprints ---
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'createdAt'])
+        && data.keys().hasOnly(['email', 'createdAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'name', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'mobile', 'email', 'role', 'classLevel', 'board', 'schoolName', 'mobileVerified', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.role in ['student', 'teacher']
+        && (!('mobile' in data) || (data.mobile is string && data.mobile.matches('^[0-9]{10}$')))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && (!('classLevel' in data) || (data.classLevel is string && data.classLevel.size() <= 50))
+        && (!('board' in data) || (data.board is string && data.board.size() <= 80))
+        && (!('schoolName' in data) || (data.schoolName is string && data.schoolName.size() <= 150))
+        && (!('mobileVerified' in data) || data.mobileVerified is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPaper(data) {
+      return data.keys().hasAll([
+          'board', 'boardLabel', 'classLevel', 'classLabel', 'subject', 'subjectLabel',
+          'year', 'setNo', 'title', 'status', 'isFree', 'price', 'showAnswerKey',
+          'durationMinutes', 'negativeMarking', 'questions', 'questionCount', 'totalMarks',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'board', 'boardLabel', 'classLevel', 'classLabel', 'subject', 'subjectLabel',
+          'year', 'setNo', 'title', 'language', 'status', 'isFree', 'price', 'showAnswerKey',
+          'durationMinutes', 'negativeMarking', 'instructions', 'questions', 'questionCount',
+          'totalMarks', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.board is string && data.board.size() >= 1 && data.board.size() <= 80
+        && data.boardLabel is string && data.boardLabel.size() >= 1 && data.boardLabel.size() <= 100
+        && data.classLevel is string && data.classLevel.size() >= 1 && data.classLevel.size() <= 80
+        && data.classLabel is string && data.classLabel.size() >= 1 && data.classLabel.size() <= 100
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80
+        && data.subjectLabel is string && data.subjectLabel.size() >= 1 && data.subjectLabel.size() <= 100
+        && data.year is number && data.year >= 2000 && data.year <= 2100
+        && data.setNo is number && data.setNo >= 1 && data.setNo <= 20
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 200
+        && (!('language' in data) || data.language in ['both', 'hindi', 'english'])
+        && data.status in ['published', 'draft', 'unpublished', 'deleted']
+        && data.isFree is bool
+        && data.price is number && data.price >= 0 && data.price <= 10000
+        && data.showAnswerKey is bool
+        && data.durationMinutes is number && data.durationMinutes >= 5 && data.durationMinutes <= 600
+        && data.negativeMarking is number && data.negativeMarking >= 0 && data.negativeMarking <= 20
+        && (!('instructions' in data) || (data.instructions is string && data.instructions.size() <= 2000))
+        && data.questions is list && data.questions.size() <= 200
+        && (data.questions.size() == 0 || data.questions[0] is map)
+        && data.questionCount is number && data.questionCount >= 0 && data.questionCount <= 200
+        && data.totalMarks is number && data.totalMarks >= 0 && data.totalMarks <= 2000
+        && data.createdBy is string && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPaperAsset(data) {
+      return data.keys().hasAll(['fileName', 'dataUrl', 'uploadedBy', 'createdAt'])
+        && data.keys().hasOnly(['fileName', 'dataUrl', 'uploadedBy', 'createdAt'])
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 160
+        && data.dataUrl is string && data.dataUrl.size() >= 10 && data.dataUrl.size() <= 400000
+        && data.uploadedBy is string && data.uploadedBy == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPaperProgress(data) {
+      return data.keys().hasAll([
+          'userId', 'paperId', 'paperTitle', 'seoPath', 'answers',
+          'markedForReview', 'bookmarked', 'visited', 'remainingSeconds', 'status', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'paperId', 'paperTitle', 'seoPath', 'answers',
+          'markedForReview', 'bookmarked', 'visited', 'remainingSeconds', 'status', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == request.auth.uid
+        && data.paperId is string && data.paperId.size() >= 1 && data.paperId.size() <= 128
+        && data.paperTitle is string && data.paperTitle.size() >= 1 && data.paperTitle.size() <= 200
+        && data.seoPath is string && data.seoPath.size() >= 1 && data.seoPath.size() <= 200
+        && data.answers is map
+        && data.markedForReview is list && data.markedForReview.size() <= 200
+        && (data.markedForReview.size() == 0 || data.markedForReview[0] is number)
+        && data.bookmarked is list && data.bookmarked.size() <= 200
+        && (data.bookmarked.size() == 0 || data.bookmarked[0] is number)
+        && data.visited is list && data.visited.size() <= 200
+        && (data.visited.size() == 0 || data.visited[0] is number)
+        && data.remainingSeconds is number && data.remainingSeconds >= 0 && data.remainingSeconds <= 36000
+        && data.status in ['in_progress', 'completed']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExamAttempt(data) {
+      return data.keys().hasAll([
+          'userId', 'displayName', 'paperId', 'paperTitle',
+          'score', 'totalMarks', 'correctCount', 'wrongCount', 'skippedCount',
+          'accuracy', 'timeTakenSeconds', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'displayName', 'boardLabel', 'classLabel', 'subjectLabel',
+          'year', 'setNo', 'paperId', 'paperTitle', 'score', 'totalMarks',
+          'correctCount', 'wrongCount', 'skippedCount', 'accuracy',
+          'timeTakenSeconds', 'answers', 'schoolTeacherId', 'createdAt'
+        ])
+        && data.userId is string && data.userId == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.paperId is string && data.paperId.size() >= 1 && data.paperId.size() <= 128
+        && data.paperTitle is string && data.paperTitle.size() >= 1 && data.paperTitle.size() <= 200
+        && data.score is number && data.score >= -500 && data.score <= 2000
+        && data.totalMarks is number && data.totalMarks >= 0 && data.totalMarks <= 2000
+        && data.correctCount is number && data.correctCount >= 0 && data.correctCount <= 200
+        && data.wrongCount is number && data.wrongCount >= 0 && data.wrongCount <= 200
+        && data.skippedCount is number && data.skippedCount >= 0 && data.skippedCount <= 200
+        && data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100
+        && data.timeTakenSeconds is number && data.timeTakenSeconds >= 0 && data.timeTakenSeconds <= 36000
+        && (!('boardLabel' in data) || (data.boardLabel is string && data.boardLabel.size() <= 100))
+        && (!('classLabel' in data) || (data.classLabel is string && data.classLabel.size() <= 100))
+        && (!('subjectLabel' in data) || (data.subjectLabel is string && data.subjectLabel.size() <= 100))
+        && (!('year' in data) || (data.year is number && data.year >= 2000 && data.year <= 2100))
+        && (!('setNo' in data) || (data.setNo is number && data.setNo >= 1 && data.setNo <= 20))
+        && (!('answers' in data) || data.answers is map)
+        && (!('schoolTeacherId' in data) || (data.schoolTeacherId is string && data.schoolTeacherId.size() <= 128))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll([
+          'userId', 'studentName', 'mobile', 'boardLabel', 'classLabel',
+          'subjectLabel', 'year', 'setNo', 'paperId', 'files', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'studentName', 'mobile', 'boardLabel', 'classLabel',
+          'subjectLabel', 'year', 'setNo', 'paperId', 'answerText', 'files',
+          'status', 'marksAwarded', 'teacherRemark', 'checkedBy', 'schoolTeacherId', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 100
+        && data.mobile is string && data.mobile.matches('^[0-9]{10}$')
+        && data.boardLabel is string && data.boardLabel.size() >= 1 && data.boardLabel.size() <= 100
+        && data.classLabel is string && data.classLabel.size() >= 1 && data.classLabel.size() <= 100
+        && data.subjectLabel is string && data.subjectLabel.size() >= 1 && data.subjectLabel.size() <= 100
+        && data.year is number && data.year >= 2000 && data.year <= 2100
+        && data.setNo is number && data.setNo >= 1 && data.setNo <= 20
+        && data.paperId is string && data.paperId.size() >= 1 && data.paperId.size() <= 128
+        && (!('answerText' in data) || (data.answerText is string && data.answerText.size() <= 10000))
+        && data.files is list && data.files.size() <= 5
+        && (data.files.size() == 0 || data.files[0] is map)
+        && data.status in ['pending', 'checked']
+        && (!('marksAwarded' in data) || (data.marksAwarded is number && data.marksAwarded >= 0 && data.marksAwarded <= 2000))
+        && (!('teacherRemark' in data) || (data.teacherRemark is string && data.teacherRemark.size() <= 1000))
+        && (!('checkedBy' in data) || (data.checkedBy is string && data.checkedBy.size() <= 128))
+        && (!('schoolTeacherId' in data) || (data.schoolTeacherId is string && data.schoolTeacherId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDoubt(data) {
+      return data.keys().hasAll(['userId', 'studentName', 'doubtText', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'userId', 'studentName', 'studentMobile', 'paperId', 'paperTitle',
+          'questionNo', 'doubtText', 'doubtImageUrl', 'status', 'replyText',
+          'replyImageUrl', 'repliedBy', 'schoolTeacherId', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 100
+        && (!('studentMobile' in data) || (data.studentMobile is string && data.studentMobile.size() <= 15))
+        && (!('paperId' in data) || (data.paperId is string && data.paperId.size() <= 128))
+        && (!('paperTitle' in data) || (data.paperTitle is string && data.paperTitle.size() <= 200))
+        && (!('questionNo' in data) || (data.questionNo is number && data.questionNo >= 1 && data.questionNo <= 200))
+        && data.doubtText is string && data.doubtText.size() >= 2 && data.doubtText.size() <= 2000
+        && (!('doubtImageUrl' in data) || (data.doubtImageUrl is string && data.doubtImageUrl.size() <= 300000))
+        && data.status in ['open', 'replied']
+        && (!('replyText' in data) || (data.replyText is string && data.replyText.size() <= 3000))
+        && (!('replyImageUrl' in data) || (data.replyImageUrl is string && data.replyImageUrl.size() <= 300000))
+        && (!('repliedBy' in data) || (data.repliedBy is string && data.repliedBy.size() <= 100))
+        && (!('schoolTeacherId' in data) || (data.schoolTeacherId is string && data.schoolTeacherId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUnlock(data) {
+      return data.keys().hasAll(['userId', 'paperId', 'amount', 'paymentMethod', 'utrNumber', 'status', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'paperId', 'amount', 'paymentMethod', 'utrNumber', 'status', 'createdAt'])
+        && data.userId is string && data.userId == request.auth.uid
+        && data.paperId is string && data.paperId.size() >= 1 && data.paperId.size() <= 128
+        && data.amount is number && data.amount >= 1 && data.amount <= 10000
+        && data.paymentMethod in ['UPI QR', 'PhonePe', 'Google Pay', 'Paytm']
+        && data.utrNumber is string && data.utrNumber.size() >= 4 && data.utrNumber.size() <= 40
+        && data.status in ['unlocked', 'verified']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTeacherAccount(data) {
+      return data.keys().hasAll(['uid', 'schoolName', 'teacherName', 'mobile', 'status', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'schoolName', 'teacherName', 'mobile', 'board', 'status', 'createdAt'])
+        && data.uid is string && data.uid == request.auth.uid
+        && data.schoolName is string && data.schoolName.size() >= 2 && data.schoolName.size() <= 150
+        && data.teacherName is string && data.teacherName.size() >= 2 && data.teacherName.size() <= 100
+        && data.mobile is string && data.mobile.matches('^[0-9]{10}$')
+        && (!('board' in data) || (data.board is string && data.board.size() <= 80))
+        && data.status in ['active', 'suspended']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTeacherStudent(data) {
+      return data.keys().hasAll(['teacherId', 'name', 'mobile', 'classLabel', 'boardLabel', 'createdAt'])
+        && data.keys().hasOnly(['teacherId', 'name', 'mobile', 'classLabel', 'boardLabel', 'rollNo', 'createdAt'])
+        && data.teacherId is string && data.teacherId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.mobile is string && data.mobile.matches('^[0-9]{10}$')
+        && data.classLabel is string && data.classLabel.size() >= 1 && data.classLabel.size() <= 60
+        && data.boardLabel is string && data.boardLabel.size() >= 1 && data.boardLabel.size() <= 80
+        && (!('rollNo' in data) || (data.rollNo is string && data.rollNo.size() <= 40))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['title', 'message', 'type', 'targetUserId', 'createdAt'])
+        && data.keys().hasOnly(['title', 'message', 'type', 'linkPath', 'targetUserId', 'createdAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 150
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 500
+        && data.type in ['new_paper', 'result', 'doubt_reply']
+        && (!('linkPath' in data) || (data.linkPath is string && data.linkPath.size() <= 200))
+        && data.targetUserId is string && data.targetUserId.size() >= 1 && data.targetUserId.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidExamConfig(data) {
+      return data.keys().hasAll(['boardSlug', 'boardLabel', 'negativeMarks', 'positiveMarks', 'durationMinutes', 'updatedAt'])
+        && data.keys().hasOnly(['boardSlug', 'boardLabel', 'negativeMarks', 'positiveMarks', 'durationMinutes', 'updatedAt'])
+        && data.boardSlug is string && data.boardSlug.size() >= 1 && data.boardSlug.size() <= 80
+        && data.boardLabel is string && data.boardLabel.size() >= 1 && data.boardLabel.size() <= 100
+        && data.negativeMarks is number && data.negativeMarks >= 0 && data.negativeMarks <= 20
+        && data.positiveMarks is number && data.positiveMarks >= 0 && data.positiveMarks <= 50
+        && data.durationMinutes is number && data.durationMinutes >= 5 && data.durationMinutes <= 600
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create, update, delete: if isValidId(uid) && isBootstrappedAdmin() && isValidAdminUser(incoming());
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && (isOwner(userId) || isAdmin())
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isAdmin() || (
+          incoming().role == existing().role
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'mobile', 'classLevel', 'board', 'schoolName', 'mobileVerified', 'updatedAt'])
+        ));
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /papers/{paperId} {
+      allow get: if isValidId(paperId) && (existing().status == 'published' || isAdmin());
+      allow list: if existing().status == 'published' || isBootstrappedAdmin();
+      allow create: if isValidId(paperId)
+        && isAdmin()
+        && isValidPaper(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(paperId)
+        && isAdmin()
+        && isValidPaper(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(paperId) && isAdmin();
+    }
+
+    match /paper_assets/{assetId} {
+      allow get: if isValidId(assetId);
+      allow list: if true;
+      allow create: if isValidId(assetId)
+        && isAdmin()
+        && isValidPaperAsset(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(assetId)
+        && isAdmin()
+        && isValidPaperAsset(incoming())
+        && incoming().uploadedBy == existing().uploadedBy
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(assetId) && isAdmin();
+    }
+
+    match /progress/{progressId} {
+      allow get: if isValidId(progressId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().userId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isValidId(progressId)
+        && isVerifiedUser()
+        && isValidPaperProgress(incoming())
+        && isValidId(incoming().paperId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(progressId)
+        && isVerifiedUser()
+        && isValidPaperProgress(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().paperId == existing().paperId
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(progressId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    match /attempts/{attemptId} {
+      allow get: if isValidId(attemptId);
+      allow list: if existing().paperId is string;
+      allow create: if isValidId(attemptId)
+        && isVerifiedUser()
+        && isValidExamAttempt(incoming())
+        && isValidId(incoming().paperId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(attemptId) && isAdmin();
+    }
+
+    match /submissions/{submissionId} {
+      allow get: if isValidId(submissionId) && (isAdmin() || isTeacher() || (isVerifiedUser() && existing().userId == request.auth.uid));
+      allow list: if isBootstrappedAdmin() || (isVerifiedUser() && (existing().userId == request.auth.uid || existing().schoolTeacherId == request.auth.uid));
+      allow create: if isValidId(submissionId)
+        && isValidSubmission(incoming())
+        && incoming().status == 'pending'
+        && !('marksAwarded' in incoming())
+        && !('teacherRemark' in incoming())
+        && !('checkedBy' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().userId == 'guest' || (isVerifiedUser() && incoming().userId == request.auth.uid));
+      allow update: if isValidId(submissionId)
+        && (isAdmin() || isTeacher())
+        && isValidSubmission(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isAdmin() || existing().status == 'pending')
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'marksAwarded', 'teacherRemark', 'checkedBy', 'updatedAt']);
+      allow delete: if isValidId(submissionId) && isAdmin();
+    }
+
+    match /doubts/{doubtId} {
+      allow get: if isValidId(doubtId) && (isAdmin() || isTeacher() || (isVerifiedUser() && existing().userId == request.auth.uid));
+      allow list: if isBootstrappedAdmin() || (isVerifiedUser() && (existing().userId == request.auth.uid || existing().schoolTeacherId == request.auth.uid));
+      allow create: if isValidId(doubtId)
+        && isValidDoubt(incoming())
+        && incoming().status == 'open'
+        && !('replyText' in incoming())
+        && !('replyImageUrl' in incoming())
+        && !('repliedBy' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().userId == 'guest' || (isVerifiedUser() && incoming().userId == request.auth.uid));
+      allow update: if isValidId(doubtId)
+        && (isAdmin() || isTeacher())
+        && isValidDoubt(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'replyText', 'replyImageUrl', 'repliedBy', 'updatedAt']);
+      allow delete: if isValidId(doubtId) && isAdmin();
+    }
+
+    match /unlocks/{unlockId} {
+      allow get: if isValidId(unlockId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().userId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isValidId(unlockId)
+        && isVerifiedUser()
+        && isValidUnlock(incoming())
+        && isValidId(incoming().paperId)
+        && incoming().status == 'unlocked'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(unlockId)
+        && isAdmin()
+        && isValidUnlock(incoming())
+        && incoming().userId == existing().userId
+        && incoming().paperId == existing().paperId
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(unlockId) && isAdmin();
+    }
+
+    match /teachers/{teacherId} {
+      allow get: if isValidId(teacherId) && (isOwner(teacherId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(teacherId)
+        && isOwner(teacherId)
+        && isValidTeacherAccount(incoming())
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(teacherId)
+        && (isOwner(teacherId) || isAdmin())
+        && isValidTeacherAccount(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && (isAdmin() || (
+          incoming().status == existing().status
+          && incoming().diff(existing()).affectedKeys().hasOnly(['schoolName', 'teacherName', 'mobile', 'board'])
+        ));
+      allow delete: if isValidId(teacherId) && isAdmin();
+
+      match /students/{studentId} {
+        allow get: if isValidId(teacherId) && isValidId(studentId)
+          && (isOwner(teacherId) || isAdmin())
+          && exists(/databases/$(database)/documents/teachers/$(teacherId));
+        allow list: if isValidId(teacherId) && (isOwner(teacherId) || isBootstrappedAdmin());
+        allow create: if isValidId(teacherId) && isValidId(studentId)
+          && (isOwner(teacherId) || isAdmin())
+          && exists(/databases/$(database)/documents/teachers/$(teacherId))
+          && isValidTeacherStudent(incoming())
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(teacherId) && isValidId(studentId)
+          && (isOwner(teacherId) || isAdmin())
+          && exists(/databases/$(database)/documents/teachers/$(teacherId))
+          && isValidTeacherStudent(incoming())
+          && incoming().teacherId == existing().teacherId
+          && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(teacherId) && isValidId(studentId) && (isOwner(teacherId) || isAdmin());
+      }
+    }
+
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && (existing().targetUserId == 'all' || (isVerifiedUser() && existing().targetUserId == request.auth.uid) || isAdmin());
+      allow list: if existing().targetUserId == 'all' || (isVerifiedUser() && existing().targetUserId == request.auth.uid) || isBootstrappedAdmin();
+      allow create: if isValidId(notifId)
+        && (isAdmin() || isTeacher())
+        && isValidNotification(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if isValidId(notifId) && isAdmin();
+    }
+
+    match /exam_configs/{examId} {
+      allow get: if isValidId(examId);
+      allow list: if true;
+      allow create, update: if isValidId(examId)
+        && isAdmin()
+        && isValidExamConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(examId) && isAdmin();
+    }
+  }
+}
